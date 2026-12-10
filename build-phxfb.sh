@@ -61,7 +61,7 @@ link() {  # link <输出名> <objects...>
   clang++ -arch x86_64 -mmacosx-version-min=11.0 -nostdlib -Xlinker -kext \
     -L"$MKSDK/Library/x86_64" -lkmodc++ -lkmod -lcc_kext \
     "$@" -o "$WORK/$name"
-  echo "  ✓ 链接 $name（$(du -h "$WORK/$name" | cut -f1)）"
+  echo "  ✓ 链接 ${name}（$(du -h "$WORK/${name}" | cut -f1)）"
 }
 
 assemble() {  # assemble <kext名> <二进制名> <Info.plist>
