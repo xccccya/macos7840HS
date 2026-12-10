@@ -33,6 +33,23 @@
             if (c != nullptr && c->setup(this, 0)) {
                 PFBLOG("display connect published (idx 0, fbRegID %#llx)",
                        (unsigned long long)this->getRegistryEntryID());
+                if (PE_parse_boot_argn("-phxdisplay", arg, sizeof arg)) {
+                    OSSymbol *nm = OSSymbol::withCStringNoCopy("AppleDisplay");
+                    OSMetaClass *mc = nm ? OSMetaClass::getMetaClassWithName(nm) : nullptr;
+                    OSSafeReleaseNULL(nm);
+                    IOService *d = mc ? (IOService *)mc->alloc() : nullptr;
+                    if (d != nullptr && d->init()) {
+                        if (d->attach(c) && (d->registerService(), true)) {
+                            PFBLOG("AppleDisplay force-attached to the connect nub");
+                        } else {
+                            PFBLOG("AppleDisplay attach/register FAILED");
+                            d->release();
+                        }
+                    } else {
+                        PFBLOG("AppleDisplay alloc FAILED (metaClass=%p)", mc);
+                        if (d != nullptr) d->release();
+                    }
+                }
             } else {
                 PFBLOG("display connect creation FAILED");
                 if (c != nullptr) c->release();
@@ -57,6 +74,20 @@
                         } else {
                             PFBLOG("diag: fb has no children");
                         }
+                        OSDictionary *nm2 = IOService::serviceMatching("IODisplayConnect");
+                        IOService *nc = nm2 ? IOService::copyMatchingService(nm2) : nullptr;
+                        if (nc != nullptr) {
+                            if (OSIterator *ci = nc->getChildIterator(gIOServicePlane)) {
+                                while (OSObject *o = ci->getNextObject())
+                                    if (IOService *s = OSDynamicCast(IOService, o))
+                                        PFBLOG("diag: connect child: %s", s->getMetaClass()->getClassName());
+                                ci->release();
+                            } else {
+                                PFBLOG("diag: connect has NO children (no AppleDisplay)");
+                            }
+                        }
+                        OSSafeReleaseNULL(nm2);
+                        OSSafeReleaseNULL(nc);
                     }
                     const char *names[] = {"IOFramebuffer", "IOSurface", "IOAcceleratorFamily2",
                                            "IODisplayConnect", "IODisplayWrangler", "AppleDisplay",
