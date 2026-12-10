@@ -105,6 +105,10 @@ void phxAgdcBootArm()
 EOF
 fi
 perl -0pi -e 's/        phxAgdcInstall\(\);/        phxAgdcInstall(); { extern void phxAgdcBootArm(); phxAgdcBootArm(); }/' "$FB"
+# kBootHoldSec=120 是给"有加速器"的正式机准备等加速器用的；安装器里没有加速器，
+# 白等两分钟才超时释放。压到 8 秒。
+perl -0pi -e 's/kBootHoldSec = 120/kBootHoldSec = 8/' "$FB"
+grep -n "kBootHoldSec = " "$FB" | head -2
 grep -n "phxAgdcBootArm" "$FB" | head -3
 
 echo "== 编完整版（armed）=="
