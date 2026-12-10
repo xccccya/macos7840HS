@@ -58,12 +58,12 @@ compile "$HERE/phxagdc_stub.cpp" "$WORK/stub.o"
 
 link() {  # link <输出名> <objects...>
   local name=$1; shift
-  # -Wl,-u,_kmod_info 是关键：-lkmod 只会拉取被引用的目标文件，而没有任何代码引用
-  # _kmod_info，链接器就会把它丢掉；OpenCore 靠这个符号建 kmod 条目，缺了直接
+  # -force_load libkmod.a 是关键：-lkmod 只拉取被引用的目标文件，而没有任何代码
+  # 引用 _kmod_info，链接器就把它丢了；OpenCore 靠这个符号建 kmod 条目，缺了直接
   # 返回 EFI_INVALID_PARAMETER（上游 #54 踩过同一个坑）。
   clang++ -arch x86_64 -mmacosx-version-min=11.0 -nostdlib -Xlinker -kext \
-    -Wl,-u,_kmod_info \
-    -L"$MKSDK/Library/x86_64" -lkmodc++ -lkmod -lcc_kext \
+    -L"$MKSDK/Library/x86_64" -lkmodc++ -lcc_kext \
+    -Wl,-force_load,"$MKSDK/Library/x86_64/libkmod.a" \
     "$@" -o "$WORK/$name"
   if nm -g "$WORK/${name}" 2>/dev/null | grep -q " _kmod_info"; then
     echo "  ✓ 链接 ${name}（$(du -h "$WORK/${name}" | cut -f1)），_kmod_info 存在"
