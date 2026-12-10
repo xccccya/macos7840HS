@@ -108,6 +108,8 @@ perl -0pi -e 's/        phxAgdcInstall\(\);/        phxAgdcInstall(); { extern v
 # kBootHoldSec=120 是给"有加速器"的正式机准备等加速器用的；安装器里没有加速器，
 # 白等两分钟才超时释放。压到 8 秒。
 perl -0pi -e 's/kBootHoldSec = 120/kBootHoldSec = 8/' "$FB"
+# -phxfbtest 时往 framebuffer 写渐变，用来判定 fBase 对不对（屏变=对，屏不变=错）
+perl "$HERE/insert.pl" "$FB" "$HERE/phxfb_paint.inc"
 grep -n "kBootHoldSec = " "$FB" | head -2
 grep -n "phxAgdcBootArm" "$FB" | head -3
 
