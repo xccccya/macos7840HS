@@ -46,18 +46,25 @@ jobs:
           ./build-phxfb.sh src/src/phxaccel /tmp/mksdk/MacKernelSDK-master out
 
       - name: Inspect Mach-O (must be Apple-ld shaped)
+        continue-on-error: true
         run: |
-          set -euo pipefail
+          # 只做体检，不参与成败：任何 pipe 被 SIGPIPE 掐断都不能连累产物
+          set +e +o pipefail
           for b in out/*.kext; do
             bin="$b/Contents/MacOS/$(basename "$b" .kext)"
             echo "=== $b"
             file "$bin"
-            otool -l "$bin" | grep -E "segname|sectname" | head -20
+            otool -l "$bin" > /tmp/ot.txt 2>&1
+            grep -E "segname|sectname" /tmp/ot.txt | sed -n '1,20p'
             echo "--- 懒绑定检查（应为空）---"
-            otool -l "$bin" | grep -E "__la_symbol_ptr|__stub_helper" || echo "  none"
-            echo "--- 未解析符号（应在 BootKC 里都有）---"
-            nm -u "$bin" | head -30
+            grep -E "__la_symbol_ptr|__stub_helper" /tmp/ot.txt || echo "  none"
+            echo "--- 未解析符号（前 30 条）---"
+            nm -u "$bin" > /tmp/nm.txt 2>&1
+            sed -n '1,30p' /tmp/nm.txt
+            echo "--- 未解析符号总数 ---"
+            wc -l < /tmp/nm.txt
           done
+          exit 0
 
       - name: Upload kexts
         uses: actions/upload-artifact@v4
