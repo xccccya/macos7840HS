@@ -1,8 +1,7 @@
 // phxfb_paint.inc — 装机调试代码，由 insert.pl 插进 PhxAMDFB::start() 末尾。
 //
-// 两个开关：
-//   -phxfbtest  立刻往已发布的 framebuffer 写渐变（判定 fBase 对不对）
-//   -phxdiag    +20 秒后打印图形栈状态（判定 WindowServer 有没有摸到这块 fb）
+//   -phxfbtest  立刻往 framebuffer 写渐变（判定 fBase 对不对）
+//   -phxdiag    +20s 与 +60s 各打印一次图形栈状态（判定 WindowServer 有没有摸到这块 fb）
         if (PE_parse_boot_argn("-phxfbtest", arg, sizeof arg)) {
             uint32_t *px = fSurfMap ? (uint32_t *)fSurfMap->getVirtualAddress() : nullptr;
             if (px != nullptr && fWidth && fHeight && fRowBytes >= fWidth * 4) {
@@ -18,34 +17,47 @@
         }
         {
             struct PhxDiag {
-                static void fire(thread_call_param_t p0, thread_call_param_t)
+                static void dump(IOService *fb, const char *tag)
                 {
-                    IOService *fb = (IOService *)p0;
-                    PFBLOG("diag: ---- graphics stack at +20s ----");
+                    PFBLOG("diag: ---- %s ----", tag);
                     if (fb != nullptr) {
-                        PFBLOG("diag: fb %s isOpen=%d retainCount=%d", fb->getName(),
+                        PFBLOG("diag: fb %s isOpen=%d retain=%d", fb->getName(),
                                fb->isOpen() ? 1 : 0, fb->getRetainCount());
                         if (OSIterator *it = fb->getChildIterator(gIOServicePlane)) {
                             while (OSObject *o = it->getNextObject()) {
                                 IOService *s = OSDynamicCast(IOService, o);
-                                OSString *cl = s ? OSDynamicCast(OSString, s->getProperty("IOClass")) : nullptr;
-                                PFBLOG("diag: fb child: %s", cl ? cl->getCStringNoCopy() : "(no IOClass)");
+                                const char *cn = s ? s->getMetaClass()->getClassName() : "?";
+                                OSString *ic = s ? OSDynamicCast(OSString, s->getProperty("IOClass")) : nullptr;
+                                PFBLOG("diag: fb child: %s (IOClass=%s)", cn, ic ? ic->getCStringNoCopy() : "none");
                             }
                             it->release();
                         } else {
-                            PFBLOG("diag: fb has no children at all");
+                            PFBLOG("diag: fb has no children");
                         }
                     }
-                    const char *names[] = {"IOFramebuffer", "IOSurface", "AppleGPUWrangler",
-                                           "AppleGraphicsDeviceControl", "AppleDisplay", "PhxAMDFB"};
+                    const char *names[] = {"IOFramebuffer", "IOSurface", "IOAcceleratorFamily2",
+                                           "IODisplayConnect", "IODisplayWrangler", "AppleDisplay",
+                                           "AppleGPUWrangler", "AppleGraphicsDeviceControl", "PhxAMDFB"};
                     for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
                         OSDictionary *m = IOService::serviceMatching(names[i]);
                         IOService *s = m ? IOService::copyMatchingService(m) : nullptr;
-                        PFBLOG("diag: service %s -> %s", names[i], s ? "present" : "ABSENT");
+                        PFBLOG("diag: %s -> %s", names[i], s ? "present" : "ABSENT");
                         OSSafeReleaseNULL(m);
                         OSSafeReleaseNULL(s);
                     }
-                    PFBLOG("diag: ---- end ----");
+                }
+                static void fire60(thread_call_param_t p0, thread_call_param_t)
+                {
+                    dump((IOService *)p0, "graphics stack at +60s");
+                }
+                static void fire(thread_call_param_t p0, thread_call_param_t)
+                {
+                    dump((IOService *)p0, "graphics stack at +20s");
+                    if (thread_call_t t = thread_call_allocate(&PhxDiag::fire60, p0)) {
+                        uint64_t dl = 0;
+                        clock_interval_to_deadline(40000, kMicrosecondScale, &dl);
+                        thread_call_enter_delayed(t, dl);
+                    }
                 }
             };
             if (PE_parse_boot_argn("-phxdiag", arg, sizeof arg)) {
@@ -54,7 +66,7 @@
                     uint64_t dl = 0;
                     clock_interval_to_deadline(20000, kMicrosecondScale, &dl);
                     thread_call_enter_delayed(dc, dl);
-                    PFBLOG("diag: armed for +20s");
+                    PFBLOG("diag: armed for +20s and +60s");
                 } else {
                     PFBLOG("diag: thread_call_allocate failed");
                 }
