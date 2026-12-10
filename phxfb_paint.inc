@@ -24,7 +24,7 @@
                 bool setup(IOService *fb, IOIndex idx)
                 {
                     if (!this->initWithConnection(fb->getRegistryEntryID(), idx)) return false;
-                    if (!this->attach(fb, 0)) return false;
+                    if (!this->attach(fb)) return false;
                     this->registerService();
                     return true;
                 }
