@@ -5,16 +5,15 @@ on:
   workflow_dispatch:
 
 jobs:
-  ubuntu:
-    runs-on: ubuntu-latest
-    steps:
-      - name: hello
-        run: echo ubuntu-ok
-
-  macos:
-    runs-on: macos-14
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-13, macos-14, macos-15, macos-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
     steps:
       - name: hello
         run: |
-          sw_vers
-          clang++ --version | head -3
+          uname -a
+          if [ "$(uname -s)" = "Darwin" ]; then sw_vers; clang++ --version | head -3; fi
