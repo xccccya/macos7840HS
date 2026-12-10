@@ -1,0 +1,12 @@
+name: ping
+on:
+  workflow_dispatch:
+jobs:
+  u:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ubuntu-ok && uname -a
+  m:
+    runs-on: macos-14
+    steps:
+      - run: echo macos-ok && sw_vers && clang++ --version | head -2
