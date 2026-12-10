@@ -1,0 +1,67 @@
+name: build PhxFB (installer framebuffer)
+
+# 用法：把本目录的 build-phxfb.sh / phxagdc_stub.cpp / Info-PhxFB*.plist 和一个 .github/workflows/
+# 一起放进一个仓库，点 Actions → build PhxFB → Run workflow，跑完在 Artifacts 里下 PhxFB-kexts.zip。
+# 免费额度足够（macOS runner 约 3~5 分钟一次）。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          clang++ --version
+          xcodebuild -version
+          echo "--- 仓库内容 ---"
+          ls -la
+
+      - name: Fetch nullarc source (main)
+        run: |
+          set -euo pipefail
+          curl -sSL --retry 3 -o /tmp/nullarc.tar.gz \
+            https://codeload.github.com/luuumi-dev/nullarc/tar.gz/refs/heads/main
+          mkdir -p src
+          tar xzf /tmp/nullarc.tar.gz -C src --strip-components=1
+          ls src/src/phxaccel/accel/phxfb.cpp
+
+      - name: Fetch MacKernelSDK
+        run: |
+          set -euo pipefail
+          curl -sSL --retry 3 -o /tmp/mksdk.zip \
+            https://github.com/acidanthera/MacKernelSDK/archive/refs/heads/master.zip
+          unzip -q /tmp/mksdk.zip -d /tmp/mksdk
+          test -d /tmp/mksdk/MacKernelSDK-master/Headers
+
+      - name: Build PhxFB.kext
+        run: |
+          set -euo pipefail
+          chmod +x build-phxfb.sh
+          ./build-phxfb.sh src/src/phxaccel /tmp/mksdk/MacKernelSDK-master out
+
+      - name: Inspect Mach-O (must be Apple-ld shaped)
+        run: |
+          set -euo pipefail
+          for b in out/*.kext; do
+            bin="$b/Contents/MacOS/$(basename "$b" .kext)"
+            echo "=== $b"
+            file "$bin"
+            otool -l "$bin" | grep -E "segname|sectname" | head -20
+            echo "--- 懒绑定检查（应为空）---"
+            otool -l "$bin" | grep -E "__la_symbol_ptr|__stub_helper" || echo "  none"
+            echo "--- 未解析符号（应在 BootKC 里都有）---"
+            nm -u "$bin" | head -30
+          done
+
+      - name: Upload kexts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhxFB-kexts
+          path: out/*.kext
+          if-no-files-found: error
