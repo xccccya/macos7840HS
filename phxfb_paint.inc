@@ -15,6 +15,29 @@
                 PFBLOG("paint test: no writable surface map (px=%p)", px);
             }
         }
+
+        // ---- -phxconnect: 自己建 IODisplayConnect（IODisplayWrangler 没有替我们建）----
+        // IODisplayConnect::initWithConnection 是 protected，子类可以调用；建好之后
+        // AppleDisplay（IOProviderClass = IODisplayConnect）才会挂上来，CoreDisplay 才有显示器。
+        if (PE_parse_boot_argn("-phxconnect", arg, sizeof arg)) {
+            struct PhxConnect : public IODisplayConnect {
+                bool setup(IOService *fb, IOIndex idx)
+                {
+                    if (!this->initWithConnection(fb->getRegistryEntryID(), idx)) return false;
+                    if (!this->attach(fb, 0)) return false;
+                    this->registerService();
+                    return true;
+                }
+            };
+            PhxConnect *c = OSTypeAlloc(PhxConnect);
+            if (c != nullptr && c->setup(this, 0)) {
+                PFBLOG("display connect published (idx 0, fbRegID %#llx)",
+                       (unsigned long long)this->getRegistryEntryID());
+            } else {
+                PFBLOG("display connect creation FAILED");
+                if (c != nullptr) c->release();
+            }
+        }
         {
             struct PhxDiag {
                 static void dump(IOService *fb, const char *tag)
