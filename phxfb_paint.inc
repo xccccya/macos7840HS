@@ -34,9 +34,8 @@
                 PFBLOG("display connect published (idx 0, fbRegID %#llx)",
                        (unsigned long long)this->getRegistryEntryID());
                 if (PE_parse_boot_argn("-phxdisplay", arg, sizeof arg)) {
-                    OSSymbol *nm = OSSymbol::withCStringNoCopy("AppleDisplay");
-                    OSMetaClass *mc = nm ? OSMetaClass::getMetaClassWithName(nm) : nullptr;
-                    OSSafeReleaseNULL(nm);
+                    const OSSymbol *nm = OSSymbol::withCStringNoCopy("AppleDisplay");
+                    const OSMetaClass *mc = nm ? OSMetaClass::getMetaClassWithName(nm) : nullptr;
                     IOService *d = mc ? (IOService *)mc->alloc() : nullptr;
                     if (d != nullptr && d->init()) {
                         if (d->attach(c) && (d->registerService(), true)) {
@@ -46,7 +45,7 @@
                             d->release();
                         }
                     } else {
-                        PFBLOG("AppleDisplay alloc FAILED (metaClass=%p)", mc);
+                        PFBLOG("AppleDisplay alloc FAILED (metaClass=%p)", (const void *)mc);
                         if (d != nullptr) d->release();
                     }
                 }
